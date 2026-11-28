@@ -30,6 +30,16 @@ function openDb(file = DEFAULT_PATH) {
       thread_id TEXT NOT NULL UNIQUE,
       PRIMARY KEY (guild_id, tmdb_id)
     );
+    -- Movie night polls. options is a JSON list [{threadId, name}] in the same order as the poll's answers.
+    -- open = 1 until the result has been announced.
+    CREATE TABLE IF NOT EXISTS polls (
+      message_id TEXT PRIMARY KEY,
+      guild_id   TEXT NOT NULL,
+      channel_id TEXT NOT NULL,
+      ends_at    INTEGER NOT NULL,
+      options    TEXT NOT NULL,
+      open       INTEGER NOT NULL DEFAULT 1
+    );
   `);
 
   // Upgrade a database made before movie night: add the new columns if they are missing (existing rows keep their data).
@@ -63,6 +73,17 @@ function openDb(file = DEFAULT_PATH) {
     'INSERT INTO api_usage (api, day, count) VALUES (?, ?, 1) ON CONFLICT(api, day) DO UPDATE SET count = count + 1',
   );
   const getUsageStmt = db.prepare('SELECT count FROM api_usage WHERE api = ? AND day = ?');
+
+  const addPollStmt = db.prepare(
+    'INSERT INTO polls (message_id, guild_id, channel_id, ends_at, options) VALUES (?, ?, ?, ?, ?)',
+  );
+  const openPollsStmt = db.prepare('SELECT * FROM polls WHERE open = 1 ORDER BY ends_at');
+  const openPollGuildStmt = db.prepare('SELECT * FROM polls WHERE open = 1 AND guild_id = ?');
+  const closePollStmt = db.prepare('UPDATE polls SET open = 0 WHERE message_id = ? AND open = 1');
+  const pollRow = (r) =>
+    r
+      ? { guildId: r.guild_id, channelId: r.channel_id, messageId: r.message_id, endsAt: r.ends_at, options: JSON.parse(r.options) }
+      : null;
 
   const movieRow = (r) => (r ? { guildId: r.guild_id, tmdbId: r.tmdb_id, threadId: r.thread_id } : null);
 
@@ -101,6 +122,12 @@ function openDb(file = DEFAULT_PATH) {
     findMovieByThread: (threadId) => movieRow(byThreadStmt.get(threadId)),
     listMovies: (guildId) => (guildId ? listGuildStmt.all(guildId) : listAllStmt.all()).map(movieRow),
     removeMovieByThread: (threadId) => void removeStmt.run(threadId),
+    addPoll: ({ guildId, channelId, messageId, endsAt, options }) =>
+      void addPollStmt.run(messageId, guildId, channelId, endsAt, JSON.stringify(options)),
+    listOpenPolls: () => openPollsStmt.all().map(pollRow),
+    findOpenPoll: (guildId) => pollRow(openPollGuildStmt.get(guildId)),
+    // True only for the call that actually closed it, so two checks racing cannot both announce the result.
+    closePoll: (messageId) => closePollStmt.run(messageId).changes > 0,
     getMeta: (key) => getMetaStmt.get(key)?.value ?? null,
     setMeta: (key, value) => void setMetaStmt.run(key, String(value)),
     // Our own count of API requests per UTC day (the APIs do not report remaining quota).

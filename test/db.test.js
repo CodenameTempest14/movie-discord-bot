@@ -131,6 +131,52 @@ test('movies: look up by forum post (thread) id', () => {
   assert.equal(db.findMovieByThread('nope'), null);
 });
 
+const poll = (over = {}) => ({
+  guildId: 'g1',
+  channelId: 'c1',
+  messageId: 'm1',
+  endsAt: 1_000_000,
+  options: [
+    { threadId: 't1', name: 'A (2000)' },
+    { threadId: 't2', name: 'B (2001)' },
+  ],
+  ...over,
+});
+
+test('polls: a saved poll is listed as open, with its options in order', () => {
+  const db = fresh();
+  db.addPoll(poll());
+  assert.deepEqual(db.listOpenPolls(), [poll()]);
+});
+
+test('polls: closing returns true once, then false (so a result is never announced twice)', () => {
+  const db = fresh();
+  db.addPoll(poll());
+  assert.equal(db.closePoll('m1'), true);
+  assert.equal(db.closePoll('m1'), false);
+  assert.deepEqual(db.listOpenPolls(), []);
+});
+
+test('polls: closing an unknown poll returns false', () => {
+  assert.equal(fresh().closePoll('nope'), false);
+});
+
+test('polls: only the open ones are listed, and each server keeps its own', () => {
+  const db = fresh();
+  db.addPoll(poll({ messageId: 'm1' }));
+  db.addPoll(poll({ messageId: 'm2', guildId: 'g2' }));
+  db.closePoll('m1');
+  assert.deepEqual(db.listOpenPolls().map((p) => p.messageId), ['m2']);
+});
+
+test('polls: finding the open poll of a server (one at a time)', () => {
+  const db = fresh();
+  assert.equal(db.findOpenPoll('g1'), null);
+  db.addPoll(poll());
+  assert.equal(db.findOpenPoll('g1').messageId, 'm1');
+  assert.equal(db.findOpenPoll('g2'), null);
+});
+
 test('permissions: administrators are always allowed', () => {
   assert.equal(canManageMovies({ isAdministrator: true, memberRoleIds: [], allowedRoleIds: [] }), true);
 });
@@ -141,6 +187,26 @@ test('permissions: a member with an allowed role is allowed', () => {
 
 test('permissions: other members are not allowed', () => {
   assert.equal(canManageMovies({ isAdministrator: false, memberRoleIds: ['x'], allowedRoleIds: ['r1', 'r2'] }), false);
+});
+
+const { canEndPoll } = require('../src/permissions');
+
+test('canEndPoll: administrators always may', () => {
+  assert.equal(canEndPoll({ isAdministrator: true, memberRoleIds: [], allowedRoleIds: ['r1', 'r2'] }), true);
+  assert.equal(canEndPoll({ isAdministrator: true, memberRoleIds: [], allowedRoleIds: [] }), true);
+});
+
+test('canEndPoll: a member with the FIRST allowed role (role1) may', () => {
+  assert.equal(canEndPoll({ isAdministrator: false, memberRoleIds: ['x', 'r1'], allowedRoleIds: ['r1', 'r2'] }), true);
+});
+
+test('canEndPoll: a member with only the second allowed role (role2) may not', () => {
+  assert.equal(canEndPoll({ isAdministrator: false, memberRoleIds: ['r2'], allowedRoleIds: ['r1', 'r2'] }), false);
+});
+
+test('canEndPoll: other members may not, and no saved roles means only administrators', () => {
+  assert.equal(canEndPoll({ isAdministrator: false, memberRoleIds: ['x'], allowedRoleIds: ['r1', 'r2'] }), false);
+  assert.equal(canEndPoll({ isAdministrator: false, memberRoleIds: ['x'], allowedRoleIds: [] }), false);
 });
 
 test('permissions: no allowed roles configured means only administrators', () => {

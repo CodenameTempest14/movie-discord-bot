@@ -60,7 +60,7 @@ duplicate check (do not post the same movie twice), and who may use it (everyone
 
 ## F5 details (P06): PROPOSED, awaiting owner approval
 Owner answers (2026-11-22): poll choices come from the To Watch posts, picked randomly; poll and schedule are limited to
-Thesis-Member and Officer (plus administrators), the same roles as `/addmovie`; announcements and reminders go to a
+Thesis-Member and Gamers (plus administrators; changed from Officer in session 3), the same roles as `/addmovie`; announcements and reminders go to a
 separate text channel.
 - **`/setup` gets one new optional option**, `announce_channel:<text channel>`, stored per server. Movie night commands
   refuse politely until it is set. The bot needs View Channel, Send Messages and Embed Links there.
@@ -83,8 +83,42 @@ separate text channel.
   Scheduled Event (so no Manage Events permission); (4) poll default length 24 hours (`hours` option 1-168).
 - **PC hosting:** if the bot is off when a poll ends or a reminder is due, it catches up on the next start (late
   announcement, and a reminder is skipped with a note if the movie night has already started).
-- **Status (end of session 2): owner approved building. Build order: step 1 `/setup` options `announce_channel` + `timezone`
-  (built, NOT yet verified in Discord), step 2 `/movienight poll`, step 3 `/movienight schedule` and the reminder.**
+- **Status (end of session 3): owner approved building. Step 1 `/setup` options `announce_channel` + `timezone`: BUILT AND VERIFIED.
+  Step 2 `/movienight poll` with the automatic winner announcement: BUILT AND VERIFIED. F5c `/movienight endpoll` (below): BUILT AND
+  VERIFIED. Step 3 `/movienight schedule` and the reminder: NOT STARTED.** Added in step 2 without being in the original text:
+  only one running poll per server; the bot needs the Create Polls permission in the announcement channel.
+
+## F5b (P06 add-on): announce each vote as it is cast. CANCELLED by the owner (2026-11-28). Do not build.
+Owner first picked "option 2" (bot announces each vote), then cancelled it the same day: Discord's own live counts are enough.
+Kept only as a record. The details below were a proposal and nothing was built.
+- **Behavior:** whenever someone votes in a movie night poll the bot started, it posts a short message in the same channel as
+  a reply to the poll, e.g. `🗳️ @Name voted for **The Odyssey (2026)**`. The name is a mention that does not ping.
+- **Removing a vote:** `@Name removed their vote for ...` (open point 1: or stay silent).
+- **Changing a vote** is a remove plus an add, so it shows as two messages.
+- **Only polls the bot started** (the ones in the `polls` table, still open) are announced; other polls are ignored.
+- **Technical:** needs the `GuildMessagePolls` gateway intent (not privileged, no portal change) and discord.js `messagePollVoteAdd` /
+  `messagePollVoteRemove` events. Voter IDs are shown in Discord only and are never written to logs or the database.
+- **Limits:** votes cast while the bot is off are not announced (the final count is still right at the end). In a busy poll this
+  can be many messages (open point 2: option to turn it off per poll, e.g. `/movienight poll announce_votes:false`).
+- **Tests first** for the message text (single vote, removal, long movie names). Discord behaviour is checked by hand.
+- **Open points for the owner:** (1) announce removed votes, or only new votes? (2) per-poll off switch, or always on?
+- **Order:** build only after the `/movienight poll` result announcement is verified (one unverified change at a time).
+
+## F5c (P06 add-on): end a poll early. BUILT AND VERIFIED in Discord (session 3). APPROVED by the owner (2026-11-28/29): admins plus the `role1` role from `/setup`
+Requested by the owner 2026-11-28 (after step 2 was verified in Discord). **Final decision: server administrators and members
+with the role saved as `role1` in `/setup` (Thesis-Member today) may end a poll; the Gamers role (role2) may not.** The text
+below is the original proposal; where it says "admins only", this decision replaces it.
+- **`/movienight endpoll`**: ends the server's running movie night poll right away. Discord then counts it as finished and the
+  bot announces the winner (or tie) exactly as for a poll that ran out of time. Discord only lets a poll's author end it, and the
+  author is the bot, so this command is the only way to end one early.
+- **Who:** server administrators only (the Administrator permission, like the owner). NOT the Thesis-Member / Gamers roles
+  (open point 1: or also those roles?).
+- **No running poll:** replies that there is none. Reply to the admin is private (ephemeral); the winner message is public.
+- **Technical:** discord.js `poll.end()` on the stored poll message, then one immediate `checkPolls` so the result is announced
+  within seconds instead of waiting up to a minute. No new tables, no new intents.
+- **Tests first** for the admin-only rule (new pure function) and for "no open poll". Discord behaviour is checked by hand.
+- **Open point for the owner:** (1) admins only, or admins plus the allowed roles?
+- **Order:** nothing else is unverified now, so this can be built as soon as the owner approves.
 
 ## P07 hosting: DECIDED (owner, 2026-11-22): stay on the owner's PC for now. Revisit later.
 Ranking researched 2026-11-22 (third-party sources, they disagree; check the provider's own pages before signing up):

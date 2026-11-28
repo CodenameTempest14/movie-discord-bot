@@ -6,6 +6,7 @@ const { openDb } = require('./db');
 const { setOmdbRequestRecorder } = require('./movie-api');
 const { refreshAll } = require('./refresh');
 const { shouldRefresh, utcDay } = require('./movie-logic');
+const { checkPolls } = require('./movienight-poll');
 
 if (!process.env.DISCORD_TOKEN) {
   console.error('Missing DISCORD_TOKEN. Copy .env.example to .env and fill it in.');
@@ -38,6 +39,11 @@ client.once(Events.ClientReady, (c) => {
   console.log(`Logged in as ${c.user.tag} with ${commands.size} commands loaded.`);
   setTimeout(() => maybeRefresh().catch((e) => console.warn(`[warn] refresh error: ${e.message}`)), 30_000);
   setInterval(() => maybeRefresh().catch((e) => console.warn(`[warn] refresh error: ${e.message}`)), 60 * 60 * 1000);
+
+  // Movie night polls: check once at start (catches polls that ended while the bot was off), then every minute.
+  const pollCheck = () => checkPolls(client, client.db).catch((e) => console.warn(`[warn] poll check error: ${e.message}`));
+  setTimeout(pollCheck, 10_000);
+  setInterval(pollCheck, 60 * 1000);
 });
 
 client.on(Events.InteractionCreate, async (interaction) => {
