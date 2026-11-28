@@ -13,6 +13,8 @@ See [FEATURES.md](FEATURES.md) for the plan and [CLAUDE.md](CLAUDE.md) for proje
 - `/setup forum role1 [role2] [announce_channel] [timezone]`: choose the movie forum, who may add movies, the movie night announcement channel and the server timezone (needs Manage Server). Checks tags and permissions.
 - `/movienight poll [count] [hours]`: start a poll between random To Watch movies in the announcement channel; the bot announces the winner when it ends.
 - `/movienight endpoll`: end the running poll now (admins and the `role1` role).
+- `/movienight schedule movie when`: announce a movie night (pick a To Watch movie; `when` is `YYYY-MM-DD HH:MM` in the server timezone, with suggestions) and post a reminder 1 hour before.
+- `/movienight cancel schedule`: cancel an upcoming movie night and stop its reminder.
 - `/addmovie title [year] [popcornmeter]`: create a forum post with ratings, description, duration, poster and a status tag.
 - `/movie title [year] [popcornmeter]`: look a movie up without posting.
 - `/watched`, `/unwatched`: run inside a bot-made post to change its status tag.

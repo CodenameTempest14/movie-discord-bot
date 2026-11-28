@@ -40,12 +40,27 @@ function openDb(file = DEFAULT_PATH) {
       options    TEXT NOT NULL,
       open       INTEGER NOT NULL DEFAULT 1
     );
+    -- Scheduled movie nights. remind_at is NULL when no reminder is wanted; reminded = 1 once it was sent or skipped.
+    CREATE TABLE IF NOT EXISTS schedules (
+      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id   TEXT NOT NULL,
+      channel_id TEXT NOT NULL,
+      thread_id  TEXT NOT NULL,
+      name       TEXT NOT NULL,
+      starts_at  INTEGER NOT NULL,
+      remind_at  INTEGER,
+      reminded   INTEGER NOT NULL DEFAULT 0,
+      cancelled  INTEGER NOT NULL DEFAULT 0
+    );
   `);
 
   // Upgrade a database made before movie night: add the new columns if they are missing (existing rows keep their data).
   const settingsColumns = db.prepare('PRAGMA table_info(guild_settings)').all().map((c) => c.name);
   if (!settingsColumns.includes('announce_channel_id')) db.exec('ALTER TABLE guild_settings ADD COLUMN announce_channel_id TEXT');
   if (!settingsColumns.includes('timezone')) db.exec('ALTER TABLE guild_settings ADD COLUMN timezone TEXT');
+
+  const scheduleColumns = db.prepare('PRAGMA table_info(schedules)').all().map((c) => c.name);
+  if (!scheduleColumns.includes('cancelled')) db.exec('ALTER TABLE schedules ADD COLUMN cancelled INTEGER NOT NULL DEFAULT 0');
 
   const getSettingsStmt = db.prepare('SELECT * FROM guild_settings WHERE guild_id = ?');
   // Only fills in the values that are given (null keeps what is already stored).
@@ -84,6 +99,21 @@ function openDb(file = DEFAULT_PATH) {
     r
       ? { guildId: r.guild_id, channelId: r.channel_id, messageId: r.message_id, endsAt: r.ends_at, options: JSON.parse(r.options) }
       : null;
+
+  const addScheduleStmt = db.prepare(
+    'INSERT INTO schedules (guild_id, channel_id, thread_id, name, starts_at, remind_at) VALUES (?, ?, ?, ?, ?, ?)',
+  );
+  const dueStmt = db.prepare(
+    'SELECT * FROM schedules WHERE reminded = 0 AND cancelled = 0 AND remind_at IS NOT NULL AND remind_at <= ? ORDER BY remind_at',
+  );
+  const markRemindedStmt = db.prepare('UPDATE schedules SET reminded = 1 WHERE id = ? AND reminded = 0');
+  const cancelScheduleStmt = db.prepare('UPDATE schedules SET cancelled = 1 WHERE id = ? AND cancelled = 0');
+  const findScheduleStmt = db.prepare('SELECT * FROM schedules WHERE id = ?');
+  const upcomingStmt = db.prepare('SELECT * FROM schedules WHERE guild_id = ? AND cancelled = 0 AND starts_at > ? ORDER BY starts_at');
+  const scheduleRow = (r) => ({
+    id: r.id, guildId: r.guild_id, channelId: r.channel_id, threadId: r.thread_id, name: r.name,
+    startsAt: r.starts_at, remindAt: r.remind_at, cancelled: r.cancelled === 1,
+  });
 
   const movieRow = (r) => (r ? { guildId: r.guild_id, tmdbId: r.tmdb_id, threadId: r.thread_id } : null);
 
@@ -128,6 +158,20 @@ function openDb(file = DEFAULT_PATH) {
     findOpenPoll: (guildId) => pollRow(openPollGuildStmt.get(guildId)),
     // True only for the call that actually closed it, so two checks racing cannot both announce the result.
     closePoll: (messageId) => closePollStmt.run(messageId).changes > 0,
+    // Returns the new schedule's id. remindAt null = no reminder.
+    addSchedule: ({ guildId, channelId, threadId, name, startsAt, remindAt }) =>
+      Number(addScheduleStmt.run(guildId, channelId, threadId, name, startsAt, remindAt).lastInsertRowid),
+    listDueReminders: (now) => dueStmt.all(now).map(scheduleRow),
+    // True only for the call that actually marked it, so two checks racing cannot both send the reminder.
+    markReminded: (id) => markRemindedStmt.run(id).changes > 0,
+    findSchedule: (id) => {
+      const r = findScheduleStmt.get(id);
+      return r ? scheduleRow(r) : null;
+    },
+    // This server's movie nights that have not started and are not cancelled, soonest first.
+    listUpcomingSchedules: (guildId, now) => upcomingStmt.all(guildId, now).map(scheduleRow),
+    // True only for the call that actually cancelled it. Also stops its reminder.
+    cancelSchedule: (id) => cancelScheduleStmt.run(id).changes > 0,
     getMeta: (key) => getMetaStmt.get(key)?.value ?? null,
     setMeta: (key, value) => void setMetaStmt.run(key, String(value)),
     // Our own count of API requests per UTC day (the APIs do not report remaining quota).

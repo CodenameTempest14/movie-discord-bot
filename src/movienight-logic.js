@@ -57,4 +57,121 @@ function pollNeedsEnding({ resultsFinalized, expiresTimestamp }, nowMs) {
   return expiresTimestamp === null || nowMs <= expiresTimestamp;
 }
 
-module.exports = { isValidTimezone, pickRandom, pollAnswerText, tallyPoll, formatPollResult, pollNeedsEnding };
+// ---- /movienight schedule ----
+
+const REMINDER_LEAD_MS = 60 * 60 * 1000; // the reminder goes out this long before the movie night
+const WHEN_FORMAT = 'YYYY-MM-DD HH:MM';
+
+// The wall-clock time in `timezone` at the instant `utcMs`, as "YYYY-MM-DD HH:MM" plus the same time read as if it were UTC.
+function clockIn(timezone, utcMs) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: timezone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+    }).formatToParts(utcMs).map((p) => [p.type, p.value]),
+  );
+  return {
+    text: `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`,
+    asUtc: Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute),
+  };
+}
+
+// How far the timezone is ahead of UTC at that instant, in ms (Manila: +8 hours).
+const offsetAt = (timezone, utcMs) => clockIn(timezone, Math.floor(utcMs / 60_000) * 60_000).asUtc - Math.floor(utcMs / 60_000) * 60_000;
+
+// Reads "YYYY-MM-DD HH:MM" as a clock time in `timezone` and returns the real instant (ms since 1970, UTC).
+// Strict: exact format, a real calendar date, a clock time that exists in that timezone, and in the future.
+// A clock time that happens twice (daylight saving ends) uses the first one.
+function parseWhen(text, timezone, nowMs) {
+  const wrongFormat = { ok: false, error: `Use the format ${WHEN_FORMAT} (24-hour clock), for example 2026-12-25 20:00.` };
+  const m = typeof text === 'string' ? /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(text) : null;
+  if (!m) return wrongFormat;
+  const [year, month, day, hour, minute] = m.slice(1).map(Number);
+  const asIfUtc = Date.UTC(year, month - 1, day, hour, minute);
+  const check = new Date(asIfUtc);
+  // Date.UTC rolls impossible values over (Feb 30 becomes Mar 2), so compare the parts back.
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day
+    || check.getUTCHours() !== hour || check.getUTCMinutes() !== minute) {
+    return { ok: false, error: `That date or time does not exist. Use the format ${WHEN_FORMAT}.` };
+  }
+  // The offset can differ before and after a daylight saving change, so try both nearby offsets and keep the ones that fit.
+  const offsets = new Set([offsetAt(timezone, asIfUtc - 86_400_000), offsetAt(timezone, asIfUtc + 86_400_000)]);
+  const fits = [...offsets].map((o) => asIfUtc - o).filter((t) => offsetAt(timezone, t) === asIfUtc - t).sort((a, b) => a - b);
+  if (fits.length === 0) {
+    return { ok: false, error: `${text} does not exist in ${timezone} (the clocks skip it when daylight saving starts). Pick another time.` };
+  }
+  if (fits[0] <= nowMs) return { ok: false, error: `That time is not in the future (the server timezone is ${timezone}).` };
+  return { ok: true, startsAt: fits[0] };
+}
+
+// What to do with a stored reminder at time `nowMs`: 'wait' (not due yet), 'send', or 'skip' (the movie night already started).
+function reminderAction({ startsAt, remindAt }, nowMs) {
+  if (nowMs >= startsAt) return 'skip';
+  return nowMs >= remindAt ? 'send' : 'wait';
+}
+
+// Announcement posted when a movie night is scheduled. <t:...:F> is shown by Discord in each reader's own timezone.
+function formatScheduled({ movie, startsAt, timezone }) {
+  return `🎬 Movie night is scheduled! **${movie.name}** (<#${movie.threadId}>)\n`
+    + `When: <t:${startsAt / 1000}:F> (<t:${startsAt / 1000}:R>)\n`
+    + `Server time: ${clockIn(timezone, startsAt).text} (${timezone})`;
+}
+
+function formatReminder({ movie, startsAt }) {
+  return `⏰ Movie night starts <t:${startsAt / 1000}:R>! Tonight's movie: **${movie.name}** (<#${movie.threadId}>)`;
+}
+
+// Posted instead of a reminder when the bot was offline until after the movie night had started.
+function formatSkippedReminder({ movie }) {
+  return `(Reminder skipped: the bot was offline and the movie night for **${movie.name}** (<#${movie.threadId}>) has already started.)`;
+}
+
+// Can this movie night be cancelled? 'ok', 'started' (its start time has passed) or 'cancelled' (already cancelled).
+function cancelCheck({ startsAt, cancelled }, nowMs) {
+  if (cancelled) return 'cancelled';
+  return nowMs >= startsAt ? 'started' : 'ok';
+}
+
+// Text for the cancel list: "Title: YYYY-MM-DD HH:MM" in the server timezone. Discord allows 100 characters per choice,
+// so a long title is cut (with "...") and the time always stays.
+function scheduleLabel({ name, startsAt }, timezone) {
+  const suffix = `: ${clockIn(timezone, startsAt).text}`;
+  const room = 100 - suffix.length;
+  const title = name.length > room ? `${name.slice(0, room - 3)}...` : name;
+  return title + suffix;
+}
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+// Suggestions for the `when:` option: [{ name, value }] where value is "YYYY-MM-DD HH:MM" in the server timezone.
+// Nothing typed or partial text: the next 7 evenings at 20:00, narrowed by what was typed (today only if 20:00 is still
+// ahead). A full date "YYYY-MM-DD": that date at 18:00-21:00. Only times parseWhen accepts are offered, so the
+// suggestions are never in the past or in a daylight saving gap. They are only help; the sent value is parsed again.
+function suggestWhen(typed, timezone, nowMs) {
+  const text = String(typed ?? '').trim();
+  const accepts = (value) => parseWhen(value, timezone, nowMs).ok;
+  const label = (value) => {
+    const [y, m, d] = value.slice(0, 10).split('-').map(Number);
+    return { name: `${WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${value}`, value };
+  };
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    return ['18:00', '19:00', '20:00', '21:00'].map((t) => `${text} ${t}`).filter(accepts).map(label);
+  }
+  const [y, m, d] = clockIn(timezone, nowMs).text.slice(0, 10).split('-').map(Number); // today's date in the server timezone
+  const evenings = [];
+  for (let day = 0; evenings.length < 7 && day < 14; day++) {
+    const date = new Date(Date.UTC(y, m - 1, d + day)).toISOString().slice(0, 10);
+    if (accepts(`${date} 20:00`)) evenings.push(`${date} 20:00`);
+  }
+  return evenings.filter((v) => v.includes(text)).map(label);
+}
+
+function formatCancelled({ movie, startsAt }) {
+  return `❌ The movie night for **${movie.name}** (<#${movie.threadId}>) on <t:${startsAt / 1000}:F> has been cancelled.`;
+}
+
+module.exports = {
+  isValidTimezone, pickRandom, pollAnswerText, tallyPoll, formatPollResult, pollNeedsEnding,
+  REMINDER_LEAD_MS, parseWhen, reminderAction, formatScheduled, formatReminder, formatSkippedReminder,
+  cancelCheck, scheduleLabel, formatCancelled, suggestWhen,
+};

@@ -95,13 +95,13 @@ If the PC is off, asleep, or the bot window is closed, the commands answer
   <tr><th style="width:27%">Command</th><th>What it does</th><th style="width:20%">Who</th></tr>
   <tr><td><code>/addmovie title [year] [popcornmeter]</code></td>
       <td>Creates a post in the movie forum: title <i>Name (Year)</i>, IMDb rating, Rotten Tomatoes %, description, duration, poster, and the tag (<b>To Watch</b>, or <b>Coming Soon</b> if the movie is not released yet). If two movies share a title, add the <code>year</code>. <code>popcornmeter</code> is the Rotten Tomatoes audience score; no website gives it to the bot, so you type it (like <code>76%</code>) or leave it out. The bot will not post the same movie twice.</td>
-      <td>Thesis-Member, Officer, admins</td></tr>
+      <td>Thesis-Member, Gamers, admins</td></tr>
   <tr><td><code>/watched</code></td>
       <td>Run it <b>inside a movie post</b>. Changes the tag to <b>Watched</b>.</td>
-      <td>Thesis-Member, Officer, admins</td></tr>
+      <td>Thesis-Member, Gamers, admins</td></tr>
   <tr><td><code>/unwatched</code></td>
       <td>Run it <b>inside a movie post</b>. Moves the tag back to <b>To Watch</b> (or <b>Coming Soon</b> if not yet released).</td>
-      <td>Thesis-Member, Officer, admins</td></tr>
+      <td>Thesis-Member, Gamers, admins</td></tr>
   <tr><td><code>/movie title [year] [popcornmeter]</code></td>
       <td>Shows the movie's info in the channel without creating a forum post. Good for a quick look.</td>
       <td>Everyone</td></tr>
@@ -113,7 +113,7 @@ If the PC is off, asleep, or the bot window is closed, the commands answer
       <td>Everyone</td></tr>
   <tr><td><code>/refresh</code></td>
       <td>Updates ratings and flips Coming Soon posts to To Watch after release, right now. This also happens automatically once a day.</td>
-      <td>Thesis-Member, Officer, admins</td></tr>
+      <td>Thesis-Member, Gamers, admins</td></tr>
 </table>
 
 <p><b>Genres for /recommend:</b> Action, Adventure, Animation, Comedy, Crime, Documentary, Drama, Family, Fantasy, History,
@@ -122,12 +122,32 @@ Horror, Music, Mystery, Romance, Science Fiction, Thriller, War, Western.</p>
 <div class="note"><b>Tags:</b> the forum needs three tags named <b>To Watch</b>, <b>Watched</b> and <b>Coming Soon</b>.
 Emoji, capital letters and extra spaces in the tag names are fine, and your emoji stay as they are.</div>
 
+<h3>Movie night commands</h3>
+<p>These post in the announcement channel chosen with <code>/setup</code> and use the server timezone chosen there. Until an admin has set both, they refuse politely.</p>
+<table>
+  <tr><th style="width:27%">Command</th><th>What it does</th><th style="width:20%">Who</th></tr>
+  <tr><td><code>/movienight poll [count] [hours]</code></td>
+      <td>Starts a Discord poll in the announcement channel between random <b>To Watch</b> movies. <code>count</code> is how many movies (2 to 5, default 4) and <code>hours</code> is how long it runs (1 to 168, default 24). When the poll ends, the bot announces the winner by itself (a tie is announced as a tie, and no votes means no winner). Only one poll can run at a time. The bot needs the <b>Create Polls</b> permission in the announcement channel.</td>
+      <td>Thesis-Member, Gamers, admins</td></tr>
+  <tr><td><code>/movienight endpoll</code></td>
+      <td>Ends the running poll right now and announces the winner. Only Discord's author of a poll can end it, and that is the bot, so this is the way to end one early.</td>
+      <td>Thesis-Member, admins</td></tr>
+  <tr><td><code>/movienight schedule movie when</code></td>
+      <td>Schedules a movie night. Pick the <code>movie</code> from the list that appears as you type (it shows your <b>To Watch</b> movies). For <code>when</code>, pick a suggestion or type <code>YYYY-MM-DD HH:MM</code> in 24-hour time, in the server timezone, for example <code>2026-12-25 20:00</code>. The bot posts the announcement now, with the time shown in each person's own timezone, and posts a reminder <b>1 hour before</b>. If the movie night is less than an hour away, there is no separate reminder.</td>
+      <td>Thesis-Member, Gamers, admins</td></tr>
+  <tr><td><code>/movienight cancel schedule</code></td>
+      <td>Cancels an upcoming movie night. Pick it from the list (it shows <i>Title: date time</i>). The bot stops its reminder and posts a "cancelled" note. A movie night that already started cannot be cancelled. To change the time, cancel it and schedule it again.</td>
+      <td>Thesis-Member, Gamers, admins</td></tr>
+</table>
+<p class="small"><b>Suggestions for when:</b> leave it empty to see the next 7 evenings at 20:00. Type part of a date (like <code>12-0</code>) to narrow them, or a full date (like <code>2026-12-10</code>) to get 18:00, 19:00, 20:00 and 21:00 on that day.</p>
+<div class="note"><b>If the bot is off:</b> the bot runs on your PC, so it can only post while it is running. When you start it again it catches up: a poll that ended is announced (with a note that it was late), and a reminder that came due is sent, unless the movie night has already started, in which case a short "reminder skipped" note is posted instead.</div>
+
 <h3>Admin commands</h3>
 <table>
   <tr><th style="width:27%">Command</th><th>What it does</th><th style="width:20%">Who</th></tr>
   <tr><td><code>/setup forum role1 [role2] [announce_channel] [timezone]</code></td>
       <td>Chooses the movie forum and which roles may use <code>/addmovie</code>, <code>/watched</code> and <code>/unwatched</code> (server admins always can). It then checks that the three tags exist and that the bot has its permissions, and lists anything missing.
-      <br>The last two options are for the upcoming movie night feature: <code>announce_channel</code> is a text channel for polls and reminders, and <code>timezone</code> is a name like <code>America/New_York</code>. You can leave them out; leaving them out keeps whatever was saved before.</td>
+      <br>The last two options are for movie night: <code>announce_channel</code> is the text channel for polls, schedules and reminders (the bot needs View Channel, Send Messages and Create Polls there), and <code>timezone</code> is a name like <code>Asia/Manila</code> or <code>America/New_York</code>. You can leave them out; leaving them out keeps whatever was saved before. The roles you choose here (<code>role1</code> and <code>role2</code>) also decide who can use the movie night commands; only admins and <code>role1</code> can end a poll early.</td>
       <td>Manage Server</td></tr>
   <tr><td><code>/apiusage</code></td>
       <td>Shows how many of OMDb's 1,000 free daily requests the bot has used today. The bot counts them itself, because OMDb does not report this.</td>
@@ -168,6 +188,16 @@ Emoji, capital letters and extra spaces in the tag names are fine, and your emoj
       <td>Your role is not on the allowed list. An admin can change it with <code>/setup</code>.</td></tr>
   <tr><td><code>/setup</code> lists missing tags or permissions</td>
       <td>Add the tags in the forum's settings, or give the bot Create Posts, Send Messages in Posts, Attach Files and Manage Posts in the forum channel. Then run <code>/setup</code> again.</td></tr>
+  <tr><td>"This server is not set up yet", "No announcement channel yet" or "No timezone yet"</td>
+      <td>An admin needs to run <code>/setup</code> with <code>announce_channel</code> and <code>timezone</code> before the movie night commands work.</td></tr>
+  <tr><td>"The bot lacks these permissions in #channel"</td>
+      <td>Give the bot View Channel, Send Messages and (for polls) Create Polls in the announcement channel.</td></tr>
+  <tr><td>"Use the format YYYY-MM-DD HH:MM" or "That time is not in the future"</td>
+      <td>Check the <code>when</code> text: four-digit year, two-digit month, day, hour and minute, a space between date and time, 24-hour clock, and a time that has not passed in the server timezone.</td></tr>
+  <tr><td>"Pick a movie from the list" or "Pick a movie night from the list"</td>
+      <td>Choose one of the suggestions that appear while typing. Typed text that was not picked from the list is refused.</td></tr>
+  <tr><td>A poll or reminder did not appear on time</td>
+      <td>The bot checks once a minute, so allow about a minute. If the bot was off, it posts when you start it again. Check the terminal for lines starting with <code>[poll]</code> or <code>[reminder]</code>.</td></tr>
   <tr><td><code>npm start</code> says "Missing DISCORD_TOKEN"</td>
       <td>The <code>.env</code> file is missing or empty in the bot's folder. See Part 4.</td></tr>
 </table>
@@ -194,7 +224,7 @@ Emoji, capital letters and extra spaces in the tag names are fine, and your emoj
 
 <p class="small" style="margin-top:22px">Movie data and posters come from TMDB, and ratings from OMDb. This application uses TMDB and the TMDB APIs but is not
 endorsed, certified, or otherwise approved by TMDB.<br>
-Guide written 2026-11-22. The movie night feature (polls and reminders) is still being built and is not covered yet.</p>
+Guide written 2026-11-22, updated 2026-11-29 with the movie night commands (poll, endpoll, schedule, cancel).</p>
 
 </body>
 </html>

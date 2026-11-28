@@ -212,3 +212,86 @@ test('canEndPoll: other members may not, and no saved roles means only administr
 test('permissions: no allowed roles configured means only administrators', () => {
   assert.equal(canManageMovies({ isAdministrator: false, memberRoleIds: ['x'], allowedRoleIds: [] }), false);
 });
+
+// ---- schedules (movie night schedule + reminder, step 3) ----
+const night = (over = {}) => ({
+  guildId: 'g1', channelId: 'c1', threadId: 't1', name: 'The Odyssey (2026)',
+  startsAt: 10_000_000, remindAt: 10_000_000 - 3_600_000, ...over,
+});
+
+test('schedules: a reminder is due only once remind_at has passed', () => {
+  const db = fresh();
+  db.addSchedule(night());
+  assert.deepEqual(db.listDueReminders(night().remindAt - 1), []);
+  const due = db.listDueReminders(night().remindAt);
+  assert.equal(due.length, 1);
+  assert.equal(due[0].threadId, 't1');
+  assert.equal(due[0].name, 'The Odyssey (2026)');
+  assert.equal(due[0].startsAt, 10_000_000);
+  assert.equal(due[0].remindAt, 10_000_000 - 3_600_000);
+  assert.equal(due[0].channelId, 'c1');
+});
+
+test('schedules: markReminded removes it from the due list, and only the first call returns true', () => {
+  const db = fresh();
+  const id = db.addSchedule(night());
+  assert.equal(typeof id, 'number');
+  assert.equal(db.markReminded(id), true);
+  assert.equal(db.markReminded(id), false);
+  assert.deepEqual(db.listDueReminders(Number.MAX_SAFE_INTEGER), []);
+});
+
+test('schedules: a movie night with no reminder (remindAt null) is never listed as due', () => {
+  const db = fresh();
+  db.addSchedule(night({ remindAt: null }));
+  assert.deepEqual(db.listDueReminders(Number.MAX_SAFE_INTEGER), []);
+});
+
+test('schedules: cancelSchedule stops the reminder, and only the first call returns true', () => {
+  const db = fresh();
+  const id = db.addSchedule(night());
+  assert.equal(db.cancelSchedule(id), true);
+  assert.equal(db.cancelSchedule(id), false);
+  assert.deepEqual(db.listDueReminders(Number.MAX_SAFE_INTEGER), []);
+  assert.equal(db.findSchedule(id).cancelled, true);
+});
+
+test('schedules: listUpcomingSchedules shows this server\'s not-started, not-cancelled nights, soonest first', () => {
+  const db = fresh();
+  db.addSchedule(night({ threadId: 'later', startsAt: 5000 }));
+  db.addSchedule(night({ threadId: 'soon', startsAt: 3000 }));
+  db.addSchedule(night({ threadId: 'past', startsAt: 900 }));
+  db.addSchedule(night({ threadId: 'other-server', guildId: 'g2', startsAt: 4000 }));
+  const cancelledId = db.addSchedule(night({ threadId: 'cancelled', startsAt: 4000 }));
+  db.cancelSchedule(cancelledId);
+  assert.deepEqual(db.listUpcomingSchedules('g1', 1000).map((s) => s.threadId), ['soon', 'later']);
+});
+
+test('schedules: findSchedule returns null for an unknown id', () => {
+  assert.equal(fresh().findSchedule(999), null);
+});
+
+test('schedules: a database made before cancel existed gets the new column and keeps its rows', () => {
+  const os = require('node:os');
+  const path = require('node:path');
+  const fs = require('node:fs');
+  const { DatabaseSync } = require('node:sqlite');
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'botdb-')), 'old.sqlite');
+  const old = new DatabaseSync(file);
+  old.exec(`CREATE TABLE schedules (id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id TEXT NOT NULL, channel_id TEXT NOT NULL,
+    thread_id TEXT NOT NULL, name TEXT NOT NULL, starts_at INTEGER NOT NULL, remind_at INTEGER, reminded INTEGER NOT NULL DEFAULT 0);
+    INSERT INTO schedules (guild_id, channel_id, thread_id, name, starts_at, remind_at) VALUES ('g1','c1','t1','Old night',9000,100);`);
+  old.close();
+  const db = openDb(file);
+  assert.equal(db.findSchedule(1).name, 'Old night');
+  assert.equal(db.findSchedule(1).cancelled, false);
+  assert.equal(db.cancelSchedule(1), true);
+  db.close();
+});
+
+test('schedules: due ones come oldest first and several can exist at once', () => {
+  const db = fresh();
+  db.addSchedule(night({ threadId: 'late', remindAt: 200 }));
+  db.addSchedule(night({ threadId: 'early', remindAt: 100 }));
+  assert.deepEqual(db.listDueReminders(1000).map((s) => s.threadId), ['early', 'late']);
+});

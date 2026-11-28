@@ -1,4 +1,4 @@
-# Current State (updated 2026-11-29, end of session 3, DESKTOP)
+# Current State (updated 2026-11-29, end of session 4, DESKTOP)
 
 ## Phase progress
 | Phase | Status | % |
@@ -9,15 +9,16 @@
 | P03 Forum automation (/setup, /addmovie, SQLite) | Done | 100% |
 | P04 Watched + refresh (/watched, /unwatched, /refresh, daily refresh, /apiusage) | Done | 100% |
 | P05 Recommendations (/recommend, /similar) | Done, verified in Discord | 100% |
-| P06 Movie night (polls, schedule, reminders) | In progress: steps 1 and 2 and the `endpoll` add-on built AND verified in Discord; step 3 (schedule + reminder) not started | 70% |
+| P06 Movie night (polls, schedule, reminders) | Built: poll, endpoll, schedule, cancel and `when:` suggestions are verified in Discord. The 1-hour REMINDER is built and tested with fakes only, never seen in Discord | 95% (done once the reminder is seen working) |
 | P07 Hosting | Decided: stay on the owner's PC for now; Oracle Cloud Always Free is the first thing to try later | 20% (decision and research only) |
 
 ## Where things are
-- Repo: https://github.com/CodenameTempest14/movie-discord-bot (branch `main`). Session 3 work is committed locally; push only with the owner's approval (see the end of the session 3 log).
+- Repo: https://github.com/CodenameTempest14/movie-discord-bot (branch `main`). Session 3 was pushed. Session 4 work is committed locally; push only with the owner's approval.
 - The bot runs from the owner's PC: `npm start` (needs the PC awake and the terminal open). Commands are registered per guild with `npm run deploy`. **Restart the bot after every code change**, otherwise it runs the old code.
 - The bot is in ONE server, "Software Dev`", which holds the real forum `#movie-recommendations`, and an `#announcements` channel for movie night.
-- Tests: `npm test` (107 passing). Secrets live only in `.env` (gitignored): DISCORD_TOKEN, CLIENT_ID, GUILD_ID, TMDB_API_KEY, OMDB_API_KEY.
-- Owner-facing guide: `docs/Movie-Bot-Guide.pdf` (source `docs/Movie-Bot-Guide.html`). Does NOT cover `/setup` movie night options, `/movienight poll` or `/movienight endpoll` yet; update it when P06 is finished.
+- Tests: `npm test` (139 passing). Secrets live only in `.env` (gitignored): DISCORD_TOKEN, CLIENT_ID, GUILD_ID, TMDB_API_KEY, OMDB_API_KEY.
+- Owner-facing guide: `docs/Movie-Bot-Guide.pdf` (source `docs/Movie-Bot-Guide.html`). Updated in session 4 with all `/movienight` commands, the role name Gamers, and new troubleshooting rows. The PDF was rebuilt with Edge (rendered into the scratchpad, then copied, because Controlled Folder Access can block Edge writing in `D:\Documents`). I could not view the PDF pages in session 4 (no page viewer), so its layout has not been checked by eye.
+- The bot was left RUNNING in the background by Claude at the end of session 4 (started from Claude's session, not the owner's terminal). Do not start a second copy; stop it (Task Manager, node.exe) before running `npm start` yourself.
 - Icon and banner: source SVGs in `assets/`; PNGs were uploaded by the owner in the Developer Portal.
 - Saved server settings (set with `/setup`): forum `#movie-recommendations`, announcements `#announcements`, timezone `Asia/Manila`, allowed roles **Thesis-Member (role1) and Gamers (role2)**, plus administrators. The owner changed role2 from Officer to Gamers in session 3 (Gamers are the most active members).
 
@@ -26,7 +27,16 @@
 - P06 step 2: `/movienight poll [count 2-5, default 4] [hours 1-168, default 24]` starts a native poll in `#announcements` with random To Watch posts. The winner (or a "no votes" message) is announced by the bot automatically, about a minute after the poll ends, without a restart.
 - F5c `/movienight endpoll`: ends the running poll early; with no running poll it says so. Allowed: administrators and the `role1` role.
 
+## Verified in Discord (session 4, 2026-11-29)
+- `/movienight schedule movie:<autocomplete> when:<...>`: posts the announcement in `#announcements` with the Discord timestamp (shown in the reader's own timezone) and the server time, e.g. `2026-11-29 20:00 (Asia/Manila)`. Seen for 3 movies.
+- `/movienight cancel schedule:<autocomplete>`: posts the "cancelled" note; cancelled nights leave the list. Seen for 4 nights.
+- `when:` suggestions: empty shows 7 evenings at 20:00 (today first); `12-0` narrows to Dec 1-5; `2026-12-01` shows 18:00-21:00 on that date.
+
 ## Not verified (honest list)
+- **The 1-hour reminder (never seen in Discord).** Built, covered by fake-Discord tests (`test/movienight-reminder.test.js`). The owner chose to skip verifying it. The only test schedule that would have fired (The Prestige, 03:25) was cancelled 1 minute before its reminder was due. To verify: schedule a night 62-65 minutes ahead and watch `#announcements` (the log line is `[reminder] <id>: sent`). Also unseen: the "Reminder skipped" note and catch-up after the bot was off.
+- `/movienight cancel` refusals (already started, already cancelled) and the refusal for a non-allowed account.
+- The "less than an hour away, so no separate reminder" reply of `schedule`.
+- Typed text (not picked from the list) in `movie:` or `schedule:`: refusal message.
 - `/movienight endpoll` and `/movienight poll` from an account that is NOT allowed (the refusal message). The owner has no second account; only unit tests cover the rule (`canEndPoll`, `canManageMovies`).
 - The 30-second timeout on a poll check (so a stalled Discord call cannot block later checks): simulated in a test only, never seen happening for real.
 - The "(Announced late: the bot was offline when the poll ended.)" note (used when a result is announced more than 10 minutes late): never seen.
@@ -42,13 +52,13 @@
 - The bot needs the **Create Polls** permission in `#announcements` (the command reports it if missing).
 - When a bot test fake mimics discord.js, copy the REAL signature from `node_modules/discord.js/src`, not from memory.
 
-## P06 step 3 (next): `/movienight schedule movie:<winner or post> when:<YYYY-MM-DD HH:MM in the server timezone>`
-Approved plan (full text in FEATURES.md "F5 details"):
-- Posts an announcement in `#announcements`, and a reminder **1 hour before** (stored in SQLite so it survives restarts; catch-up after downtime: a late reminder is skipped with a note if the movie night has already started).
-- No Discord Scheduled Event. Roles allowed: Thesis-Member, Gamers, administrators (same as `/addmovie` and `/movienight poll`).
-- `when` is parsed strictly in the server timezone (`Asia/Manila` is saved) and must be in the future; the movie must be a post the bot created.
-- Tests first: parsing `when` with timezones (including daylight saving for non-Manila zones), "is the reminder due" check, and the late/skip rule. Use a new `schedules` (or similar) table in `src/db.js`.
-- Open for the owner to confirm at the start of step 3: whether `movie:` is a post link, a title picked from To Watch posts, or the winner of the last poll (the plan says "winner/post").
+## How step 3 and its add-ons work (built in session 4; plan in FEATURES.md "F5 details" and "F5d")
+- Owner decided `movie:` is a **title picked from an autocomplete list of To Watch posts** (the value sent is the forum thread id). Typed text is refused.
+- Schedules live in the `schedules` table (`src/db.js`): `starts_at`, `remind_at` (= start minus 1 hour, NULL when the night is under an hour away), `reminded`, `cancelled`. The `cancelled` column is added to older databases automatically.
+- `src/movienight-logic.js`: `parseWhen` (strict `YYYY-MM-DD HH:MM` in the server timezone, DST gap refused, fall-back uses the first occurrence, must be in the future), `reminderAction` (wait / send / skip), `suggestWhen`, `cancelCheck`, text formatters.
+- `src/movienight-reminder.js`: `checkReminders` runs 12 s after start and every minute. A reminder is marked done only after it was sent. Late but before the start: sent. After the start: a "Reminder skipped" note is posted. A deleted announcement channel drops the reminder.
+- `index.js` now also answers `isAutocomplete()` interactions by calling the command's `autocomplete` (must answer within 3 seconds; the `movie:` list gives up after 2.5 s and shows nothing).
+- Several movie nights can be scheduled at the same time (no limit was asked for). `permission checks` in `scheduleNight` and `cancelNight` are copied from `startPoll` rather than shared (startPoll was left untouched on purpose).
 
 ## Known notes / risks
 - Windows Controlled Folder Access blocks new programs in `D:\Documents` (PowerShell cannot write there, and shell redirects like `cat >>` fail; `node` and the editor tools can).
@@ -60,8 +70,9 @@ Approved plan (full text in FEATURES.md "F5 details"):
 - PopCornmeter is typed by hand (optional `popcornmeter:` option); no API provides it.
 
 ## Session log
+- Session 4 (2026-11-29, desktop, Sonnet 5.5): built `/movienight schedule` (+ reminder checker), `/movienight cancel` and `when:` suggestions, all test-first (107 -> 139 tests); verified schedule announcement, cancel and suggestions in Discord; reminder NOT verified (owner skipped it); updated the guide (HTML + PDF), FEATURES, READMEs. Owner approved F5d (cancel + when suggestions) during the session. Added autocomplete handling to `index.js`.
 - Session 3 (2026-11-28/29, desktop, Sonnet 5.5): verified P06 step 1; built and verified `/movienight poll` and the winner announcement; fixed two bugs (stale cached poll message, `end()` after expiry); added and verified `/movienight endpoll` (owner added it; roles decision: admins + role1); owner proposed then cancelled "announce each vote" (F5b, cancelled, nothing built); owner changed role2 from Officer to Gamers.
 - Session 2 (2026-11-22, desktop): P05 recommendations verified; P06 designed and step 1 built; hosting decision.
 
 ## Open decisions
-Hosting later (Oracle Cloud Always Free first, small paid VPS as fallback), whether to rebuild links by scanning the forum, dropdown to choose between ambiguous search results, what `movie:` means in `/movienight schedule`.
+Hosting later (Oracle Cloud Always Free first, small paid VPS as fallback), whether to rebuild links by scanning the forum, dropdown to choose between ambiguous search results. Settled in session 4: `movie:` is a To Watch title picked from a list. Not asked yet: whether to allow only one scheduled movie night at a time, editing a schedule (today: cancel and schedule again), what the next phase after P06 is.

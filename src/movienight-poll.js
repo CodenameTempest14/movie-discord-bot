@@ -74,4 +74,4 @@ async function checkOne(client, db, poll, now) {
   console.log(`[poll] ${poll.messageId}: result announced`);
 }
 
-module.exports = { checkPolls };
+module.exports = { checkPolls, withTimeout };

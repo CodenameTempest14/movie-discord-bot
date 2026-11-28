@@ -7,6 +7,7 @@ const { setOmdbRequestRecorder } = require('./movie-api');
 const { refreshAll } = require('./refresh');
 const { shouldRefresh, utcDay } = require('./movie-logic');
 const { checkPolls } = require('./movienight-poll');
+const { checkReminders } = require('./movienight-reminder');
 
 if (!process.env.DISCORD_TOKEN) {
   console.error('Missing DISCORD_TOKEN. Copy .env.example to .env and fill it in.');
@@ -44,9 +45,20 @@ client.once(Events.ClientReady, (c) => {
   const pollCheck = () => checkPolls(client, client.db).catch((e) => console.warn(`[warn] poll check error: ${e.message}`));
   setTimeout(pollCheck, 10_000);
   setInterval(pollCheck, 60 * 1000);
+
+  // Movie night reminders: same idea. The check at start catches reminders that came due while the bot was off.
+  const reminderCheck = () => checkReminders(client, client.db).catch((e) => console.warn(`[warn] reminder check error: ${e.message}`));
+  setTimeout(reminderCheck, 12_000);
+  setInterval(reminderCheck, 60 * 1000);
 });
 
 client.on(Events.InteractionCreate, async (interaction) => {
+  if (interaction.isAutocomplete()) {
+    // Suggestions while typing an option (answered by the command itself; it must reply within 3 seconds).
+    const command = commands.get(interaction.commandName);
+    if (command?.autocomplete) await command.autocomplete(interaction).catch((e) => console.warn(`[warn] autocomplete error: ${e.message}`));
+    return;
+  }
   if (!interaction.isChatInputCommand()) return;
   const command = commands.get(interaction.commandName);
   if (!command) return;

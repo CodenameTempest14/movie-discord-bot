@@ -85,7 +85,8 @@ separate text channel.
   announcement, and a reminder is skipped with a note if the movie night has already started).
 - **Status (end of session 3): owner approved building. Step 1 `/setup` options `announce_channel` + `timezone`: BUILT AND VERIFIED.
   Step 2 `/movienight poll` with the automatic winner announcement: BUILT AND VERIFIED. F5c `/movienight endpoll` (below): BUILT AND
-  VERIFIED. Step 3 `/movienight schedule` and the reminder: NOT STARTED.** Added in step 2 without being in the original text:
+  VERIFIED. Step 3 `/movienight schedule`: BUILT, the announcement VERIFIED in Discord (session 4, 2026-11-29); the 1-hour reminder
+  was BUILT and tested with fakes only, never seen in Discord (owner chose to skip that check). Extra commands: see F5d.** Added in step 2 without being in the original text:
   only one running poll per server; the bot needs the Create Polls permission in the announcement channel.
 
 ## F5b (P06 add-on): announce each vote as it is cast. CANCELLED by the owner (2026-11-28). Do not build.
@@ -119,6 +120,30 @@ below is the original proposal; where it says "admins only", this decision repla
 - **Tests first** for the admin-only rule (new pure function) and for "no open poll". Discord behaviour is checked by hand.
 - **Open point for the owner:** (1) admins only, or admins plus the allowed roles?
 - **Order:** nothing else is unverified now, so this can be built as soon as the owner approves.
+
+## F5d (P06 add-ons): `/movienight cancel` and `when:` suggestions. APPROVED by the owner (2026-11-29), BUILT AND VERIFIED in Discord (session 4)
+Requested after step 3 (`/movienight schedule`) was built. Owner chose "cancel + when autocomplete". Exact behaviour below was
+drafted by Claude; the owner may adjust it.
+- **`/movienight cancel schedule:<pick from list>`**: cancels an upcoming movie night. The `schedule:` option autocompletes the
+  server's upcoming (not started, not cancelled) movie nights, shown as `Title: YYYY-MM-DD HH:MM` in the server timezone.
+  Cancelling stops the reminder and posts a short "cancelled" note (with the post link) in the announcement channel.
+- **Who:** same as `/movienight schedule` (administrators, role1 and role2).
+- **Refused with a clear message:** a schedule that already started, was already cancelled, or belongs to another server;
+  typed text that was not picked from the list.
+- **Technical:** new `cancelled` column in `schedules` (added to existing databases by the same upgrade step used before);
+  `listDueReminders` skips cancelled rows; a new `cancelSchedule(id)` returns true only for the call that cancelled it.
+  The cancel announcement is sent before the row is marked, so a failed send leaves it uncancelled.
+- **`when:` suggestions:** while typing `when:`, the bot suggests the next 7 evenings at 20:00 in the server timezone (today
+  only if 20:00 is still in the future). If a full date `YYYY-MM-DD` is typed, it suggests that date at 18:00, 19:00, 20:00
+  and 21:00. Suggestions are only help: whatever is sent is still parsed strictly by `parseWhen`.
+- **Not included:** editing or moving a schedule (cancel and schedule again), a Discord Scheduled Event.
+- **Tests first** for: building the `when` suggestion list (timezone and daylight saving aware), "can this schedule be
+  cancelled" rule, `cancelled` rows skipped by `listDueReminders`, the cancel DB method. Discord behaviour is checked by hand.
+- **Order:** build only after `/movienight schedule` is verified in Discord (one unverified change at a time). The owner chose to
+  go on after the announcement was verified, without waiting for the reminder.
+- **Evidence (2026-11-29):** `/movienight cancel` posted the "cancelled" note for 4 movie nights (screenshots) and they left the list;
+  `when:` suggestions: empty field showed 7 evenings at 20:00, `12-0` narrowed to Dec 1-5, `2026-12-01` showed 18:00-21:00.
+  Not seen: cancel refused for a started or already cancelled night, and refusal for a non-allowed account.
 
 ## P07 hosting: DECIDED (owner, 2026-11-22): stay on the owner's PC for now. Revisit later.
 Ranking researched 2026-11-22 (third-party sources, they disagree; check the provider's own pages before signing up):
