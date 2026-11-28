@@ -13,7 +13,7 @@
 | P07 Hosting | Decided: stay on the owner's PC for now; Oracle Cloud Always Free is the first thing to try later | 20% (decision and research only) |
 
 ## Where things are
-- Repo: https://github.com/CodenameTempest14/movie-discord-bot (branch `main`). Session 3 was pushed. Session 4 work is committed locally; push only with the owner's approval.
+- Repo: https://github.com/CodenameTempest14/movie-discord-bot (branch `main`). Sessions 3 and 4 are pushed (last commit `e310609`, pushed 2026-11-29 with the owner's approval). Push again only with approval.
 - The bot runs from the owner's PC: `npm start` (needs the PC awake and the terminal open). Commands are registered per guild with `npm run deploy`. **Restart the bot after every code change**, otherwise it runs the old code.
 - The bot is in ONE server, "Software Dev`", which holds the real forum `#movie-recommendations`, and an `#announcements` channel for movie night.
 - Tests: `npm test` (139 passing). Secrets live only in `.env` (gitignored): DISCORD_TOKEN, CLIENT_ID, GUILD_ID, TMDB_API_KEY, OMDB_API_KEY.
