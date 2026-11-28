@@ -2,7 +2,7 @@
 
 A Discord bot that automates a movie forum channel: it looks up movies and creates the forum posts
 (ratings, description, duration, poster, status tag) instead of typing them by hand.
-See [FEATURES.md](FEATURES.md) for the plan and [CLAUDE.md](CLAUDE.md) for project rules.
+See [documentation/specs/FEATURES.md](documentation/specs/FEATURES.md) for the plan and [CLAUDE.md](CLAUDE.md) for project rules.
 
 ## Setup
 1. `npm install`

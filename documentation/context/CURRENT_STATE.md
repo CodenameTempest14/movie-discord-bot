@@ -13,6 +13,7 @@
 | P07 Hosting | Decided: stay on the owner's PC for now; Oracle Cloud Always Free is the first thing to try later | 20% (decision and research only) |
 
 ## Where things are
+- Documentation layout (changed 2026-11-29 to match the Init project): `documentation/` holds `context/` (this file and `NEXT_SESSION_PROMPT.md`), `specs/FEATURES.md`, `phases/`, `phase-reports/`, `DECISIONS.md` and `PROGRESS_LOG.md`. `CLAUDE.md` and `README.md` stay in the project root, the owner's guide in `docs/`. `CLAUDE.md` now has a "Features already built" list and hard rule 4 (ask the owner at every session start whether they want to modify any feature).
 - Checklists: `documentation/phases/phase-NN-name.md`, one per phase, in the same layout as the Init heat-monitoring project (added 2026-11-29, session 4). Unticked items are exactly what has not been seen working in Discord yet. Tick items in the same commit as the work, with evidence.
 - Repo: https://github.com/CodenameTempest14/movie-discord-bot (branch `main`). Sessions 3 and 4 are pushed (last commit `e310609`, pushed 2026-11-29 with the owner's approval). Push again only with approval.
 - The bot runs from the owner's PC: `npm start` (needs the PC awake and the terminal open). Commands are registered per guild with `npm run deploy`. **Restart the bot after every code change**, otherwise it runs the old code.
@@ -55,7 +56,7 @@
 - The bot needs the **Create Polls** permission in `#announcements` (the command reports it if missing).
 - When a bot test fake mimics discord.js, copy the REAL signature from `node_modules/discord.js/src`, not from memory.
 
-## How step 3 and its add-ons work (built in session 4; plan in FEATURES.md "F5 details" and "F5d")
+## How step 3 and its add-ons work (built in session 4; plan in documentation/specs/FEATURES.md "F5 details" and "F5d")
 - Owner decided `movie:` is a **title picked from an autocomplete list of To Watch posts** (the value sent is the forum thread id). Typed text is refused.
 - Schedules live in the `schedules` table (`src/db.js`): `starts_at`, `remind_at` (= start minus 1 hour, NULL when the night is under an hour away), `reminded`, `cancelled`. The `cancelled` column is added to older databases automatically.
 - `src/movienight-logic.js`: `parseWhen` (strict `YYYY-MM-DD HH:MM` in the server timezone, DST gap refused, fall-back uses the first occurrence, must be in the future), `reminderAction` (wait / send / skip), `suggestWhen`, `cancelCheck`, text formatters.

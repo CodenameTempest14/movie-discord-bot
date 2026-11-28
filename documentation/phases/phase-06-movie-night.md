@@ -1,7 +1,7 @@
 # Phase 6 — Movie night (polls, schedule, reminders, cancel)
 
 **Objective:** Let members vote on a movie, schedule the movie night, get a reminder 1 hour before, and cancel it if plans change.
-**Entry criteria:** P03 closed; the owner approved the feature (F5, F5c, F5d in `FEATURES.md`).
+**Entry criteria:** P03 closed; the owner approved the feature (F5, F5c, F5d in `documentation/specs/FEATURES.md`).
 **Exit criteria:** Every command is seen working in the real server.
 **Status:** Done (100%). The unticked items are small leftovers that unit tests cover but nobody has seen in Discord.
 
