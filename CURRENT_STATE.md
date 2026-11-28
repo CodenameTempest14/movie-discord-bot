@@ -9,7 +9,7 @@
 | P03 Forum automation (/setup, /addmovie, SQLite) | Done | 100% |
 | P04 Watched + refresh (/watched, /unwatched, /refresh, daily refresh, /apiusage) | Done | 100% |
 | P05 Recommendations (/recommend, /similar) | Done, verified in Discord | 100% |
-| P06 Movie night (polls, schedule, reminders) | Built: poll, endpoll, schedule, cancel and `when:` suggestions are verified in Discord. The 1-hour REMINDER is built and tested with fakes only, never seen in Discord | 95% (done once the reminder is seen working) |
+| P06 Movie night (polls, schedule, reminders) | Done: poll, endpoll, schedule, the 1-hour reminder, cancel and `when:` suggestions are all verified in Discord | 100% |
 | P07 Hosting | Decided: stay on the owner's PC for now; Oracle Cloud Always Free is the first thing to try later | 20% (decision and research only) |
 
 ## Where things are
@@ -30,12 +30,14 @@
 ## Verified in Discord (session 4, 2026-11-29)
 - `/movienight schedule movie:<autocomplete> when:<...>`: posts the announcement in `#announcements` with the Discord timestamp (shown in the reader's own timezone) and the server time, e.g. `2026-11-29 20:00 (Asia/Manila)`. Seen for 3 movies.
 - `/movienight cancel schedule:<autocomplete>`: posts the "cancelled" note; cancelled nights leave the list. Seen for 4 nights.
+- **The 1-hour reminder:** a night scheduled for 03:35 got its reminder at 02:35 by itself ("Movie night starts in 59 minutes! Tonight's movie: ..." with the post link; log line `[reminder] 6: sent`). Owner confirmed with a screenshot.
+- A night scheduled less than an hour away (02:35 created at ~02:30) correctly got NO reminder (database `remind_at` empty).
 - `when:` suggestions: empty shows 7 evenings at 20:00 (today first); `12-0` narrows to Dec 1-5; `2026-12-01` shows 18:00-21:00 on that date.
 
 ## Not verified (honest list)
-- **The 1-hour reminder (never seen in Discord).** Built, covered by fake-Discord tests (`test/movienight-reminder.test.js`). The owner chose to skip verifying it. The only test schedule that would have fired (The Prestige, 03:25) was cancelled 1 minute before its reminder was due. To verify: schedule a night 62-65 minutes ahead and watch `#announcements` (the log line is `[reminder] <id>: sent`). Also unseen: the "Reminder skipped" note and catch-up after the bot was off.
+- The "Reminder skipped" note and the reminder catch-up after the bot was off (fake tests only).
 - `/movienight cancel` refusals (already started, already cancelled) and the refusal for a non-allowed account.
-- The "less than an hour away, so no separate reminder" reply of `schedule`.
+- The wording of `schedule`'s reply when no reminder is possible (the behaviour itself was seen, see above).
 - Typed text (not picked from the list) in `movie:` or `schedule:`: refusal message.
 - `/movienight endpoll` and `/movienight poll` from an account that is NOT allowed (the refusal message). The owner has no second account; only unit tests cover the rule (`canEndPoll`, `canManageMovies`).
 - The 30-second timeout on a poll check (so a stalled Discord call cannot block later checks): simulated in a test only, never seen happening for real.
@@ -70,7 +72,7 @@
 - PopCornmeter is typed by hand (optional `popcornmeter:` option); no API provides it.
 
 ## Session log
-- Session 4 (2026-11-29, desktop, Sonnet 5.5): built `/movienight schedule` (+ reminder checker), `/movienight cancel` and `when:` suggestions, all test-first (107 -> 139 tests); verified schedule announcement, cancel and suggestions in Discord; reminder NOT verified (owner skipped it); updated the guide (HTML + PDF), FEATURES, READMEs. Owner approved F5d (cancel + when suggestions) during the session. Added autocomplete handling to `index.js`.
+- Session 4 (2026-11-29, desktop, Sonnet 5.5): built `/movienight schedule` (+ reminder checker), `/movienight cancel` and `when:` suggestions, all test-first (107 -> 139 tests); verified schedule announcement, cancel and suggestions in Discord; the reminder was verified later the same day (a 03:35 night got its reminder at 02:35); updated the guide (HTML + PDF), FEATURES, READMEs. Owner approved F5d (cancel + when suggestions) during the session. Added autocomplete handling to `index.js`.
 - Session 3 (2026-11-28/29, desktop, Sonnet 5.5): verified P06 step 1; built and verified `/movienight poll` and the winner announcement; fixed two bugs (stale cached poll message, `end()` after expiry); added and verified `/movienight endpoll` (owner added it; roles decision: admins + role1); owner proposed then cancelled "announce each vote" (F5b, cancelled, nothing built); owner changed role2 from Officer to Gamers.
 - Session 2 (2026-11-22, desktop): P05 recommendations verified; P06 designed and step 1 built; hosting decision.
 

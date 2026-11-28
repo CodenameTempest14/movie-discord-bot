@@ -86,7 +86,8 @@ separate text channel.
 - **Status (end of session 3): owner approved building. Step 1 `/setup` options `announce_channel` + `timezone`: BUILT AND VERIFIED.
   Step 2 `/movienight poll` with the automatic winner announcement: BUILT AND VERIFIED. F5c `/movienight endpoll` (below): BUILT AND
   VERIFIED. Step 3 `/movienight schedule`: BUILT, the announcement VERIFIED in Discord (session 4, 2026-11-29); the 1-hour reminder
-  was BUILT and tested with fakes only, never seen in Discord (owner chose to skip that check). Extra commands: see F5d.** Added in step 2 without being in the original text:
+  was BUILT AND VERIFIED in Discord (2026-11-29: a night at 03:35 got its reminder at 02:35, "starts in 59 minutes"). P06 is complete.
+  Extra commands: see F5d.** Added in step 2 without being in the original text:
   only one running poll per server; the bot needs the Create Polls permission in the announcement channel.
 
 ## F5b (P06 add-on): announce each vote as it is cast. CANCELLED by the owner (2026-11-28). Do not build.
@@ -140,7 +141,7 @@ drafted by Claude; the owner may adjust it.
 - **Tests first** for: building the `when` suggestion list (timezone and daylight saving aware), "can this schedule be
   cancelled" rule, `cancelled` rows skipped by `listDueReminders`, the cancel DB method. Discord behaviour is checked by hand.
 - **Order:** build only after `/movienight schedule` is verified in Discord (one unverified change at a time). The owner chose to
-  go on after the announcement was verified, without waiting for the reminder.
+  go on after the announcement was verified; the reminder was verified later the same day.
 - **Evidence (2026-11-29):** `/movienight cancel` posted the "cancelled" note for 4 movie nights (screenshots) and they left the list;
   `when:` suggestions: empty field showed 7 evenings at 20:00, `12-0` narrowed to Dec 1-5, `2026-12-01` showed 18:00-21:00.
   Not seen: cancel refused for a started or already cancelled night, and refusal for a non-allowed account.
