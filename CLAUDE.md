@@ -27,7 +27,7 @@ Rules below are adapted from the Init heat-monitoring project (`D:\init-heat-mon
 ## Hard rules
 - **No new feature is planned, designed or built until the owner approves it** in a features doc. Propose, then wait.
 - At most **one** unverified change at a time. A blocked check still counts.
-- Tick checklist items in the **same commit** as the work, with evidence. Never from memory.
+- Tick checklist items in the **same commit** as the work, with evidence. Never from memory. The checklists are `documentation/phases/phase-NN-name.md`, one per phase, laid out like the Init project's.
 - Test-first for anything with a correct answer (e.g. the dice roll logic); watch the test fail first.
 - A green test is not a fix. Run the bot and try the command in Discord.
 - The repo wins over the docs: flag conflicts, fix the doc, continue.
