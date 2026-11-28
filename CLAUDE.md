@@ -19,6 +19,14 @@ Rules below are adapted from the Init heat-monitoring project (`D:\init-heat-mon
    "Features already built" below) and **ask the owner whether they want to modify any of them** before taking on a new task.
    Changing an existing feature is a proposal like a new one: write it into `documentation/specs/FEATURES.md`, wait for approval,
    then build it test-first. Keep the list below current in the same commit that adds, changes or removes a feature.
+5. **Tell the owner which Claude Code command to use, and ALWAYS explain why.** When I think the owner may hit a problem, or the
+   chat is getting long or slow, say so plainly and name the command, with the reason in plain words. Examples:
+   - `/clear` when a task or session is finished (the state is saved in the docs and the continuation prompt, so a fresh chat loses nothing and is faster and cheaper), or when the chat has drifted onto unrelated work.
+   - `/compact` when the chat is long but the task is not finished (it summarizes the history to free space, so replies stay fast and nothing mid-task is lost).
+   - `/model` when the task needs a different model than the one in use (say which one and why: cost, speed or care needed).
+   - `Esc` when I am going the wrong way and the owner wants to stop me and redirect.
+   - `/resume` to go back to an earlier chat.
+   Say it at the moment it matters (for example, in the Close Report at session end), not only when asked. Never just name a command without the reason.
 
 ## Features already built (keep current)
 Everything below is verified in Discord unless noted; details and evidence are in `documentation/phases/`.
@@ -37,6 +45,7 @@ Everything below is verified in Discord unless noted; details and evidence are i
 ## Every session
 - **Device:** the first reply asks which device the owner is on (hard rule 3) and, if it differs from the last session's, reminds them to pull `main`.
 - **Model advice:** the first reply says which Claude model to use and why. The Close Report recommends the model for the next session.
+- **Commands advice:** follow hard rule 5: when a command (`/clear`, `/compact`, `/model`, `Esc`, `/resume`) would help, say which and why. The Close Report always says whether to `/clear` before the next session, with the reason.
 - **Features:** the first reply lists the features already built and asks whether the owner wants to modify any (hard rule 4).
 - **Start:** write a Session Start Report before any change (template: `documentation/phase-reports/_templates/SESSION_START.md`; save it in `documentation/phase-reports/`).
 - **Open every reply with a status line**, e.g. `[P00 · Planning · 0/0 done · 0 blocked · unverified 0]`.
